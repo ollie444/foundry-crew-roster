@@ -1,0 +1,32 @@
+<section class="crew-wheel-body">
+  <div class="crew-wheel-stage">
+    <div class="crew-wheel-pointer"></div>
+    <canvas class="crew-wheel-canvas" width="400" height="400"></canvas>
+  </div>
+
+  <div class="crew-wheel-options">
+    <span>{{count}} soldiers on the wheel</span>
+    <label class="crew-check"><input type="checkbox" name="includeNamed" {{checked includeNamed}} {{#if spinning}}disabled{{/if}}> Include named soldiers</label>
+  </div>
+
+  {{#if result}}
+  <div class="crew-result{{#if result.dead}} dead{{/if}}">
+    <div class="crew-thumb{{#unless result.hasImg}} fallback{{/unless}}" style="--crew-color: {{result.color}}"><img src="{{result.img}}" alt=""></div>
+    <div class="crew-result-text">
+      <h3>{{result.displayName}}{{#if result.dead}} has fallen{{/if}}</h3>
+      {{#if result.assignedName}}<div class="crew-result-meta">With {{result.assignedName}}</div>{{/if}}
+      {{#if result.description}}<div class="crew-result-meta">{{result.description}}</div>{{/if}}
+    </div>
+  </div>
+  {{/if}}
+
+  {{#if isGM}}
+  <footer class="crew-wheel-buttons">
+    <button type="button" data-action="spin" {{#if spinning}}disabled{{/if}}><i class="fa-solid fa-dharmachakra"></i> {{#if spinning}}Spinning…{{else}}Spin{{/if}}</button>
+    {{#if result}}{{#unless result.dead}}
+    <button type="button" class="crew-kill" data-action="kill"><i class="fa-solid fa-skull"></i> Kill</button>
+    <button type="button" data-action="spare"><i class="fa-solid fa-hand"></i> Spare</button>
+    {{/unless}}{{/if}}
+  </footer>
+  {{/if}}
+</section>
