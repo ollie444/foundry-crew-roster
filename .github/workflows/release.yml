@@ -1,8 +1,11 @@
 name: Release
 
-# Publish a GitHub release with a tag like v0.2.0 and this workflow
-# stamps the version into module.json, builds module.zip and attaches both.
+# Push a tag like v0.2.0 (or publish a GitHub release with one) and this
+# workflow stamps the version into module.json, builds module.zip and
+# attaches both to the release, creating the release if needed.
 on:
+  push:
+    tags: ["v*"]
   release:
     types: [published]
 
@@ -28,4 +31,9 @@ jobs:
       - name: Attach to release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" module.json module.zip --clobber
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" module.json module.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" module.json module.zip --title "$GITHUB_REF_NAME" --generate-notes --latest
+          fi

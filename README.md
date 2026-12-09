@@ -23,5 +23,5 @@ Then enable **Crew Roster** in your world under **Manage Modules**.
 ## Releasing an update
 
 1. Commit your changes.
-2. Create a GitHub release with a new tag such as `v0.2.0`.
+2. Bump nothing by hand: just push a tag such as `v0.2.0` (`git tag v0.2.0 && git push origin v0.2.0`), or create a GitHub release with that tag.
 3. The Release workflow sets the version, builds `module.zip` and attaches it with `module.json`. Foundry will then offer the update.
