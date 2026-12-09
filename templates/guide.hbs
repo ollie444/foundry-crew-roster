@@ -2,10 +2,12 @@
   <h2>Crew rules</h2>
 
   <table class="crew-quickref">
-    <tr><th>Action roll</th><td>d20. <strong>{{target}}+</strong> succeeds: {{damage}} damage to an adjacent target, +1 XP. <strong>9 or less</strong> fails: the soldier takes a wound.</td></tr>
+    <tr><th>Action roll</th><td>d20 + (level − 1). <strong>{{target}}+</strong> succeeds: the soldier's damage ({{damage}} base) to an adjacent target, +1 XP. Below {{target}} fails: the soldier takes a wound.</td></tr>
     <tr><th>Take a hit</th><td>From your 2nd turn, start each turn by spinning: one of your active soldiers takes a wound.</td></tr>
-    <tr><th>Protect you</th><td>1 wound halves the damage you take. 2 wounds negate it.</td></tr>
-    <tr><th>Wounds</th><td>1 wound: Bloodied. {{maxWounds}} wounds: dead.</td></tr>
+    <tr><th>Protect you</th><td>1 wound halves the damage you take. Taking the full brunt negates it, and costs wounds equal to the soldier's max HP.</td></tr>
+    <tr><th>HP</th><td>Base {{baseHP}}. Each wound is −1 HP; 1 wound: Bloodied. 0 HP: die, or take a scar and survive.</td></tr>
+    <tr><th>Level up</th><td>Costs 2<sup>level</sup> XP (2, 4, 8, 16…). +1 to action rolls, and +1 max HP <em>or</em> +{{damagePerLevel}} damage.</td></tr>
+    <tr><th>Scar</th><td>Permanent −1 max HP.</td></tr>
   </table>
 
   <h3><i class="fa-solid fa-user-shield"></i> Your crew</h3>
@@ -18,8 +20,9 @@
   <h3><i class="fa-solid fa-dice-d20"></i> On your turn: soldier actions</h3>
   <p>Each active soldier can <strong>move</strong> and make one <strong>action roll</strong> (the d20 button).</p>
   <ul>
-    <li><strong>{{target}} or more:</strong> success. Deal {{damage}} damage to an adjacent target, and the soldier gains 1 XP.</li>
-    <li><strong>9 or less:</strong> failure. The soldier takes a wound.</li>
+    <li><strong>{{target}} or more:</strong> success. Deal the soldier's damage ({{damage}}, +{{damagePerLevel}} per damage level) to an adjacent target, and the soldier gains 1 XP.</li>
+    <li><strong>Less than {{target}}:</strong> failure. The soldier takes a wound.</li>
+    <li>Each level above 1 adds +1 to the roll.</li>
   </ul>
   <p>Tip: target the enemy first (hover and press <kbd>T</kbd>) so the chat card names who was attacked. The GM applies the damage.</p>
 
@@ -27,24 +30,30 @@
   <p>Before damage is applied to you, one living soldier can step in (the shield button):</p>
   <ul>
     <li><strong>1 wound:</strong> halve the damage.</li>
-    <li><strong>2 wounds:</strong> negate the damage completely. This kills the soldier.</li>
+    <li><strong>Full brunt:</strong> negate the damage completely. This always costs wounds equal to the soldier's max HP, so it takes them to 0 HP.</li>
   </ul>
-  <p>A soldier who is already Bloodied dies from even 1 more wound.</p>
 
-  <h3><i class="fa-solid fa-droplet"></i> Wounds and death</h3>
+  <h3><i class="fa-solid fa-droplet"></i> HP, wounds, scars and death</h3>
   <ul>
-    <li><strong>1 wound:</strong> the soldier is <em>Bloodied</em>, shown as a status on their token.</li>
-    <li><strong>{{maxWounds}} wounds:</strong> the soldier dies and their token is marked dead.</li>
-    <li>Click the droplets to add or remove a wound by hand. Mark a soldier dead with the skull. Only the GM can revive.</li>
+    <li>A soldier starts with <strong>{{baseHP}} HP</strong>. Each wound costs 1 HP; the droplets show it.</li>
+    <li><strong>Wounded:</strong> the soldier is <em>Bloodied</em>, shown as a status on their token.</li>
+    <li><strong>0 HP:</strong> choose. Either the soldier dies (token marked dead), or they take a <strong>scar</strong> and survive on 1 HP. A soldier with only 1 max HP can't be saved by a scar.</li>
+    <li><strong>Scar:</strong> a permanent −1 max HP. Scars can also be given by hand (the injured-person button), for lasting injuries from the story.</li>
+    <li>Click the droplets to add or remove a wound by hand. Mark a soldier dead with the skull. Only the GM can revive or remove scars.</li>
   </ul>
 
-  <h3><i class="fa-solid fa-star"></i> Experience</h3>
+  <h3><i class="fa-solid fa-circle-up"></i> Experience and levels</h3>
   <p>Soldiers earn 1 XP for each successful action roll. The GM can adjust XP by hand.</p>
+  <p>Soldiers start at level 1. Levelling up costs <strong>2<sup>current level</sup> XP</strong>: 2 XP for level 2, 4 for level 3, 8 for level 4, and so on. The level-up button glows when a soldier can afford it. Each level gives <strong>+1 to action rolls</strong> and one of:</p>
+  <ul>
+    <li><strong>HP:</strong> +1 max HP (one more wound before 0 HP).</li>
+    <li><strong>Damage:</strong> +{{damagePerLevel}} damage on a successful action roll.</li>
+  </ul>
 
   <h3><i class="fa-solid fa-lightbulb"></i> Optional ideas for the GM</h3>
   <ul>
     <li><strong>Rest:</strong> a long rest heals 1 wound per soldier.</li>
-    <li><strong>Promotion:</strong> at 3 XP a nameless soldier earns a name and can be assigned to a character; at 6 XP a veteran succeeds on 8+.</li>
+    <li><strong>Promotion:</strong> at 3 XP a nameless soldier earns a name and can be assigned to a character; veterans of level 4+ might earn a title.</li>
     <li><strong>Losses on the march:</strong> use the GM's Wheel of Fortune when the whole company is in danger (storms, ambushes, disease) to pick a random casualty.</li>
     <li><strong>Morale:</strong> when a named soldier dies, the others assigned to that character have disadvantage on their next action roll.</li>
   </ul>

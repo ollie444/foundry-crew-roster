@@ -31,6 +31,11 @@
               {{#if dead}}<span class="crew-tag dead"><i class="fa-solid fa-skull"></i> Dead</span>
               {{else if bloodied}}<span class="crew-tag bloodied">Bloodied</span>{{/if}}
             </div>
+            <div class="crew-card-stats">
+              <span class="crew-tag level">Lv {{level}}</span>
+              HP {{hp}}/{{maxHP}} · {{damage}} dmg · d20+{{bonus}}
+              {{#if scars}} · <span class="crew-scars"><i class="fa-solid fa-user-injured"></i> {{scars}} scar{{#unless (eq scars 1)}}s{{/unless}}{{#if @root.isGM}} <a data-action="removeScar" data-tooltip="Remove a scar"><i class="fa-solid fa-xmark"></i></a>{{/if}}</span>{{/if}}
+            </div>
             {{#if description}}<div class="crew-card-desc">{{description}}</div>{{/if}}
           </div>
           <div class="crew-status">
@@ -38,15 +43,17 @@
           </div>
           <div class="crew-xp-box" data-tooltip="Experience">
             {{#if @root.isGM}}<a data-action="xpDown"><i class="fa-solid fa-minus"></i></a>{{/if}}
-            <span>{{xp}} XP</span>
+            <span>{{xp}}/{{levelCost}} XP</span>
             {{#if @root.isGM}}<a data-action="xpUp"><i class="fa-solid fa-plus"></i></a>{{/if}}
           </div>
           <div class="crew-controls">
             {{#if dead}}
               {{#if @root.isGM}}<a data-action="revive" data-tooltip="Revive"><i class="fa-solid fa-heart-pulse"></i></a>{{/if}}
             {{else}}
-              <a data-action="actionRoll" data-tooltip="Action roll: d20, 10+ succeeds"><i class="fa-solid fa-dice-d20"></i></a>
+              <a data-action="actionRoll" data-tooltip="Action roll: d20+{{bonus}}, 10+ succeeds"><i class="fa-solid fa-dice-d20"></i></a>
               <a data-action="protect" data-tooltip="Take the hit for {{../name}}"><i class="fa-solid fa-shield-halved"></i></a>
+              <a data-action="levelUp" class="crew-levelup{{#if canLevel}} ready{{/if}}" data-tooltip="{{#if canLevel}}Level up ({{levelCost}} XP){{else}}Level up needs {{levelCost}} XP{{/if}}"><i class="fa-solid fa-circle-up"></i></a>
+              <a data-action="addScar" data-tooltip="Apply a scar (−1 max HP)"><i class="fa-solid fa-user-injured"></i></a>
               <a data-action="markDead" data-tooltip="Mark as dead"><i class="fa-solid fa-skull"></i></a>
             {{/if}}
           </div>

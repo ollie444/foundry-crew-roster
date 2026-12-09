@@ -19,7 +19,7 @@
   </header>
 
   <div class="crew-row crew-head">
-    <span></span><span>#</span><span>Name</span><span>Assigned to</span><span>Description</span><span>Status</span><span>XP</span><span></span>
+    <span></span><span>#</span><span>Name</span><span>Assigned to</span><span>Description</span><span>HP</span><span>XP</span><span></span>
   </div>
   <ol class="crew-list">
     {{#each rows}}
@@ -27,7 +27,7 @@
       <div class="crew-thumb{{#unless hasImg}} fallback{{/unless}}" style="--crew-color: {{color}}">
         <img src="{{img}}" alt="" {{#if @root.isGM}}draggable="true" data-drag-soldier="{{id}}" data-action="pickImage" data-tooltip="Drag onto the map · click to set image"{{/if}}>
       </div>
-      <span class="crew-num">#{{number}}</span>
+      <span class="crew-num">#{{number}}<small data-tooltip="Level {{level}} · {{damage}} dmg · d20+{{bonus}}">Lv {{level}}</small></span>
       {{#if @root.isGM}}
         <input class="crew-name" type="text" data-field="name" value="{{name}}" placeholder="Nameless">
         {{#if named}}
@@ -47,12 +47,17 @@
         <span class="crew-active{{#if active}} on{{/if}}" data-tooltip="{{#if active}}Active: on this scene{{else}}Inactive: not on this scene{{/if}}"></span>
         {{#if dead}}<i class="fa-solid fa-skull" data-tooltip="Dead"></i>{{else}}
         {{#each pips}}<a class="crew-pip{{#if filled}} filled{{/if}}" {{#if @root.isGM}}data-action="setWounds"{{/if}} data-value="{{n}}" data-tooltip="Wound {{n}}"><i class="fa-solid fa-droplet"></i></a>{{/each}}
+        {{#if scars}}<span class="crew-scars" data-tooltip="{{scars}} scar(s)"><i class="fa-solid fa-user-injured"></i>{{scars}}</span>{{/if}}
         {{/if}}
       </div>
       {{#if @root.isGM}}
         <input class="crew-xp" type="number" min="0" data-field="xp" value="{{xp}}" data-tooltip="XP">
         <div class="crew-controls">
-          {{#unless dead}}<a data-action="actionRoll" data-tooltip="Action roll (d20)"><i class="fa-solid fa-dice-d20"></i></a>{{/unless}}
+          {{#unless dead}}
+          <a data-action="actionRoll" data-tooltip="Action roll (d20+{{bonus}})"><i class="fa-solid fa-dice-d20"></i></a>
+          <a data-action="levelUp" class="crew-levelup{{#if canLevel}} ready{{/if}}" data-tooltip="Level up ({{levelCost}} XP)"><i class="fa-solid fa-circle-up"></i></a>
+          <a data-action="addScar" data-tooltip="Apply a scar (−1 max HP)"><i class="fa-solid fa-user-injured"></i></a>
+          {{/unless}}
           <a data-action="toggleDead" data-tooltip="{{#if dead}}Revive{{else}}Kill{{/if}}"><i class="fa-solid {{#if dead}}fa-heart-pulse{{else}}fa-skull{{/if}}"></i></a>
           {{#if hasImg}}<a data-action="clearImage" data-tooltip="Remove image"><i class="fa-solid fa-eraser"></i></a>{{/if}}
           <a data-action="deleteSoldier" data-tooltip="Remove from roster"><i class="fa-solid fa-trash"></i></a>

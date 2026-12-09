@@ -7,9 +7,10 @@ const MODULE_ID = "crew-roster";
 const SOCKET = `module.${MODULE_ID}`;
 const FALLBACK_IMG = `modules/${MODULE_ID}/assets/soldier.svg`;
 const DRAG_TYPE = "CrewSoldier";
-const MAX_WOUNDS = 2;
+const BASE_HP = 2;          // wounds a soldier can take before reaching 0 HP
 const SUCCESS_TARGET = 10;
-const ACTION_DAMAGE = 10;
+const BASE_DAMAGE = 10;
+const DAMAGE_PER_LEVEL = 5;
 const BLOODIED = "bloodied";
 
 // Bright, distinct colours for soldiers without an image (dark figure stays readable on all of them).
@@ -26,8 +27,19 @@ const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applicat
 /* -------------------------------------------- */
 
 function normalize(s) {
-  return { description: "", assignedTo: null, img: "", dead: false, actorId: null, wounds: 0, xp: 0, ...s };
+  return {
+    description: "", assignedTo: null, img: "", dead: false, actorId: null,
+    wounds: 0, xp: 0, level: 1, hpUps: 0, dmgUps: 0, scars: 0,
+    ...s
+  };
 }
+
+/** Max HP = wounds the soldier can take. Levels add to it, scars remove from it. */
+const maxHP = s => Math.max(0, BASE_HP + s.hpUps - s.scars);
+const currentHP = s => Math.max(0, maxHP(s) - s.wounds);
+const soldierDamage = s => BASE_DAMAGE + DAMAGE_PER_LEVEL * s.dmgUps;
+const rollBonus = s => Math.max(0, s.level - 1);
+const levelCost = s => 2 ** s.level;
 
 function getRoster() {
   const data = game.settings.get(MODULE_ID, "roster");
@@ -86,7 +98,7 @@ function hitPool(actorId, scene = canvas?.scene) {
 }
 
 function woundPips(s) {
-  return Array.from({ length: MAX_WOUNDS }, (_, i) => ({ n: i + 1, filled: s.wounds > i }));
+  return Array.from({ length: maxHP(s) }, (_, i) => ({ n: i + 1, filled: s.wounds > i }));
 }
 
 /** Template-ready view of a soldier. */
@@ -104,6 +116,12 @@ function soldierView(s) {
     active: isActive(s),
     bloodied: !s.dead && s.wounds > 0,
     pips: woundPips(s),
+    maxHP: maxHP(s),
+    hp: currentHP(s),
+    damage: soldierDamage(s),
+    bonus: rollBonus(s),
+    levelCost: levelCost(s),
+    canLevel: !s.dead && s.xp >= levelCost(s),
     canControl: canControl(s),
     searchText: `${name} #${s.number} ${s.description ?? ""} ${assignedName}`.toLowerCase()
   };
@@ -160,14 +178,66 @@ async function reviveSoldier(id) {
   await syncStatus(id);
 }
 
-/** Set wounds; reaching MAX_WOUNDS kills the soldier. */
-async function applyWounds(id, wounds) {
+/** A scar can save a soldier at 0 HP only if they would still have at least 1 HP afterwards. */
+const canScarToSurvive = s => maxHP(s) >= 2;
+
+/**
+ * Set wounds. At 0 HP the soldier dies, unless onZero is "scar": then they take a
+ * permanent scar (-1 max HP) and survive on 1 HP.
+ */
+async function applyWounds(id, wounds, onZero = "die") {
   const s = getSoldier(id);
   if (!s || s.dead) return;
-  wounds = Math.clamp(wounds, 0, MAX_WOUNDS);
-  await updateSoldier(id, { wounds });
-  if (wounds >= MAX_WOUNDS) await killSoldier(id);
-  else await syncStatus(id);
+  const max = maxHP(s);
+  wounds = Math.clamp(wounds, 0, max);
+  if (wounds < max) {
+    await updateSoldier(id, { wounds });
+    await syncStatus(id);
+    return;
+  }
+  if (onZero === "scar" && canScarToSurvive(s)) {
+    const scars = s.scars + 1;
+    const newMax = max - 1;
+    await updateSoldier(id, { scars, wounds: newMax - 1 });
+    await syncStatus(id);
+    await postChat(`<p><i class="fa-solid fa-user-injured"></i> <strong>${escapeHTML(displayName(s))}</strong> is scarred but survives, on 1 HP. (Max HP now ${newMax}.)</p>`);
+    return;
+  }
+  await updateSoldier(id, { wounds: max });
+  await killSoldier(id);
+}
+
+async function applyScar(id, delta = 1) {
+  const s = getSoldier(id);
+  if (!s || s.dead) return;
+  const scars = Math.max(0, s.scars + delta);
+  const after = { ...s, scars };
+  const max = maxHP(after);
+  if (max <= 0) {
+    await updateSoldier(id, { scars, wounds: 0 });
+    await killSoldier(id);
+    return;
+  }
+  // A scar never kills by itself while HP remain: keep at least 1 HP.
+  await updateSoldier(id, { scars, wounds: Math.min(s.wounds, max - 1) });
+  await syncStatus(id);
+  if (delta > 0) {
+    await postChat(`<p><i class="fa-solid fa-user-injured"></i> <strong>${escapeHTML(displayName(s))}</strong> gains a scar. (Max HP now ${max}.)</p>`);
+  }
+}
+
+async function levelUp(id, choice) {
+  const s = getSoldier(id);
+  if (!s || s.dead || !["hp", "damage"].includes(choice)) return;
+  const cost = levelCost(s);
+  if (s.xp < cost) return;
+  const changes = { xp: s.xp - cost, level: s.level + 1 };
+  if (choice === "hp") changes.hpUps = s.hpUps + 1;
+  else changes.dmgUps = s.dmgUps + 1;
+  await updateSoldier(id, changes);
+  const after = { ...s, ...changes };
+  const gain = choice === "hp" ? `+1 HP (max ${maxHP(after)})` : `+${DAMAGE_PER_LEVEL} damage (${soldierDamage(after)})`;
+  await postChat(`<p><i class="fa-solid fa-circle-up"></i> <strong>${escapeHTML(displayName(s))}</strong> reaches level ${after.level}: ${gain}, +${rollBonus(after)} to action rolls.</p>`);
 }
 
 function ownershipFor(s) {
@@ -268,31 +338,42 @@ async function placeSoldierToken(id, sceneId, x, y) {
 /* -------------------------------------------- */
 
 const HANDLERS = {
-  async setWounds({ id, wounds }) {
-    await applyWounds(id, wounds);
+  async setWounds({ id, wounds, onZero }) {
+    await applyWounds(id, wounds, onZero);
   },
 
-  async addWounds({ id, amount = 1, reason }) {
+  async addWounds({ id, amount = 1, reason, onZero }) {
     const s = getSoldier(id);
     if (!s || s.dead) return;
-    const wounds = Math.min(s.wounds + amount, MAX_WOUNDS);
+    // Taking the full brunt always costs wounds equal to the soldier's max HP.
+    if (reason === "brunt") amount = maxHP(s);
+    const hp = Math.max(0, currentHP(s) - amount);
     const name = `<strong>${escapeHTML(displayName(s))}</strong>`;
-    const tally = `(${wounds}/${MAX_WOUNDS} wounds)`;
+    const tally = `(HP ${hp}/${maxHP(s)})`;
     const pc = escapeHTML(game.actors.get(s.assignedTo)?.name ?? "their commander");
     if (reason === "hit") {
       await postChat(`<p><i class="fa-solid fa-burst"></i> ${name} takes a hit! ${tally}</p>`);
-    } else if (reason === "protect") {
-      const effect = amount >= 2 ? "The damage is negated." : "The damage is halved.";
-      await postChat(`<p><i class="fa-solid fa-shield-halved"></i> ${name} takes the hit for ${pc}. ${effect} ${tally}</p>`);
+    } else if (reason === "halve") {
+      await postChat(`<p><i class="fa-solid fa-shield-halved"></i> ${name} takes the hit for ${pc}: the damage is halved. ${tally}</p>`);
+    } else if (reason === "brunt") {
+      await postChat(`<p><i class="fa-solid fa-shield"></i> ${name} takes the full brunt for ${pc}: the damage is negated. ${tally}</p>`);
     }
-    await applyWounds(id, s.wounds + amount);
+    await applyWounds(id, s.wounds + amount, onZero);
   },
 
-  async actionResult({ id, success }) {
+  async actionResult({ id, success, onZero }) {
     const s = getSoldier(id);
     if (!s || s.dead) return;
     if (success) await updateSoldier(id, { xp: s.xp + 1 });
-    else await applyWounds(id, s.wounds + 1);
+    else await applyWounds(id, s.wounds + 1, onZero);
+  },
+
+  async levelUp({ id, choice }) {
+    await levelUp(id, choice);
+  },
+
+  async scar({ id, delta = 1 }) {
+    await applyScar(id, delta);
   },
 
   async kill({ id }) {
@@ -314,6 +395,7 @@ const HANDLERS = {
 };
 
 const GM_ONLY = new Set(["revive"]);
+const isGMOnly = (action, data) => GM_ONLY.has(action) || (action === "scar" && data?.delta < 0);
 
 // The GM applies requests one at a time so concurrent changes don't overwrite each other.
 let queue = Promise.resolve();
@@ -322,7 +404,7 @@ function runAsGM(action, data, user) {
     const handler = HANDLERS[action];
     if (!handler) return;
     const soldier = getSoldier(data?.id);
-    if (!user.isGM && (GM_ONLY.has(action) || !canControl(soldier, user))) {
+    if (!user.isGM && (isGMOnly(action, data) || !canControl(soldier, user))) {
       console.warn(`${MODULE_ID} | ${user.name} may not ${action} this soldier.`);
       return;
     }
@@ -345,38 +427,55 @@ async function request(action, data) {
 /*  Player-facing actions                       */
 /* -------------------------------------------- */
 
+/**
+ * Ask what happens if these wounds take the soldier to 0 HP: a scar (survive on 1 HP,
+ * permanent -1 max HP) or death. Returns "scar", "die", or "none" if they stay above 0.
+ * Closing the dialog chooses the scar, so a stray click never kills anyone.
+ */
+async function chooseFate(s, newWounds) {
+  if (newWounds < maxHP(s)) return "none";
+  if (!canScarToSurvive(s)) return "die";
+  const name = escapeHTML(displayName(s));
+  const choice = await DialogV2.wait({
+    window: { title: "0 HP: scar or die?" },
+    content: `<p><strong>${name}</strong> drops to 0 HP.</p>
+      <p>They can survive with a permanent <strong>scar</strong> (−1 max HP, from ${maxHP(s)} to ${maxHP(s) - 1}) and 1 HP left, or die.</p>`,
+    buttons: [
+      { action: "scar", label: "Scar: survive", icon: "fa-solid fa-user-injured", default: true },
+      { action: "die", label: "Die", icon: "fa-solid fa-skull" }
+    ],
+    rejectClose: false
+  });
+  return choice === "die" ? "die" : "scar";
+}
+
 async function actionRoll(id) {
   const s = getSoldier(id);
   if (!s || s.dead || !canControl(s)) return;
   const name = escapeHTML(displayName(s));
-  const roll = await new Roll("1d20").evaluate();
+  const bonus = rollBonus(s);
+  const roll = await new Roll(bonus ? `1d20 + ${bonus}` : "1d20").evaluate();
   const success = roll.total >= SUCCESS_TARGET;
   const target = game.user.targets.first()?.name;
   const against = target ? ` against <strong>${escapeHTML(target)}</strong>` : "";
   const outcome = success
-    ? `<div class="crew-chat-success">Success! ${ACTION_DAMAGE} damage to an adjacent target. +1 XP</div>`
+    ? `<div class="crew-chat-success">Success! ${soldierDamage(s)} damage to an adjacent target. +1 XP</div>`
     : `<div class="crew-chat-fail">Failure. ${name} takes a wound.</div>`;
   const actor = game.actors.get(s.actorId);
   await roll.toMessage({
     speaker: actor ? ChatMessage.getSpeaker({ actor }) : { alias: displayName(s) },
-    flavor: `<strong>${name}</strong>: action roll${against}${outcome}`
+    flavor: `<strong>${name}</strong> (level ${s.level}): action roll${against}${outcome}`
   });
-  await request("actionResult", { id, success });
+  const onZero = success ? "none" : await chooseFate(s, s.wounds + 1);
+  await request("actionResult", { id, success, onZero });
 }
 
 async function setWoundsFromPip(id, n) {
   const s = getSoldier(id);
   if (!s || s.dead || !canControl(s)) return;
   const wounds = s.wounds >= n ? n - 1 : n;
-  if (wounds >= MAX_WOUNDS) {
-    const ok = await DialogV2.confirm({
-      window: { title: "Fatal wound" },
-      content: `<p>That is wound ${MAX_WOUNDS}: <strong>${escapeHTML(displayName(s))}</strong> will die.</p>`,
-      rejectClose: false
-    });
-    if (!ok) return;
-  }
-  await request("setWounds", { id, wounds });
+  const onZero = await chooseFate(s, wounds);
+  await request("setWounds", { id, wounds, onZero });
 }
 
 async function confirmKill(id) {
@@ -390,24 +489,61 @@ async function confirmKill(id) {
   if (ok) await request("kill", { id });
 }
 
+async function scarDialog(id) {
+  const s = getSoldier(id);
+  if (!s || s.dead || !canControl(s)) return;
+  const max = maxHP(s);
+  const fatal = max <= 1 ? " With only 1 max HP, this kills them." : "";
+  const ok = await DialogV2.confirm({
+    window: { title: "Apply a scar" },
+    content: `<p>Give <strong>${escapeHTML(displayName(s))}</strong> a permanent scar? Max HP goes from ${max} to ${max - 1}.${fatal}</p>`,
+    rejectClose: false
+  });
+  if (ok) await request("scar", { id, delta: 1 });
+}
+
+async function levelUpDialog(id) {
+  const s = getSoldier(id);
+  if (!s || s.dead || !canControl(s)) return;
+  const cost = levelCost(s);
+  if (s.xp < cost) {
+    ui.notifications.warn(`${displayName(s)} needs ${cost} XP to reach level ${s.level + 1} (has ${s.xp}).`);
+    return;
+  }
+  const choice = await DialogV2.wait({
+    window: { title: `Level up: ${displayName(s)}` },
+    content: `<p>Spend <strong>${cost} XP</strong> to reach level ${s.level + 1}. Action rolls get +1 (to +${s.level}). Also choose one:</p>`,
+    buttons: [
+      { action: "hp", label: `HP: max ${maxHP(s)} → ${maxHP(s) + 1}`, icon: "fa-solid fa-heart" },
+      { action: "damage", label: `Damage: ${soldierDamage(s)} → ${soldierDamage(s) + DAMAGE_PER_LEVEL}`, icon: "fa-solid fa-hand-fist" },
+      { action: "cancel", label: "Cancel", default: true }
+    ],
+    rejectClose: false
+  });
+  if (choice === "hp" || choice === "damage") await request("levelUp", { id, choice });
+}
+
 async function protectDialog(id) {
   const s = getSoldier(id);
   if (!s || s.dead || !canControl(s)) return;
   const name = escapeHTML(displayName(s));
   const pc = escapeHTML(game.actors.get(s.assignedTo)?.name ?? "their commander");
-  const fatal = n => (s.wounds + n >= MAX_WOUNDS ? " (they die)" : "");
+  const max = maxHP(s);
+  const zero = n => (s.wounds + n >= max ? " (drops to 0 HP)" : "");
   const choice = await DialogV2.wait({
     window: { title: "Take the hit" },
-    content: `<p>${pc} is taking damage. How many wounds does <strong>${name}</strong> take for them?</p>`,
+    content: `<p>${pc} is taking damage. <strong>${name}</strong> has ${currentHP(s)}/${max} HP. How do they step in?</p>`,
     buttons: [
-      { action: "1", label: `1 wound: halve the damage${fatal(1)}`, icon: "fa-solid fa-shield-halved" },
-      { action: "2", label: `2 wounds: negate it${fatal(2)}`, icon: "fa-solid fa-shield" },
+      { action: "halve", label: `1 wound: halve the damage${zero(1)}`, icon: "fa-solid fa-shield-halved" },
+      { action: "brunt", label: `Full brunt: ${max} wounds, negate it${zero(max)}`, icon: "fa-solid fa-shield" },
       { action: "cancel", label: "Cancel", default: true }
     ],
     rejectClose: false
   });
-  const amount = Number(choice);
-  if (amount > 0) await request("addWounds", { id, amount, reason: "protect" });
+  if (choice !== "halve" && choice !== "brunt") return;
+  const amount = choice === "brunt" ? max : 1;
+  const onZero = await chooseFate(s, s.wounds + amount);
+  await request("addWounds", { id, amount, reason: choice, onZero });
 }
 
 async function takeAHit(actorId) {
@@ -432,6 +568,9 @@ const SOLDIER_ACTIONS = {
   protect: (event, target) => protectDialog(soldierIdOf(target)),
   markDead: (event, target) => confirmKill(soldierIdOf(target)),
   revive: (event, target) => request("revive", { id: soldierIdOf(target) }),
+  levelUp: (event, target) => levelUpDialog(soldierIdOf(target)),
+  addScar: (event, target) => scarDialog(soldierIdOf(target)),
+  removeScar: (event, target) => request("scar", { id: soldierIdOf(target), delta: -1 }),
   xpUp: (event, target) => request("adjustXp", { id: soldierIdOf(target), delta: 1 }),
   xpDown: (event, target) => request("adjustXp", { id: soldierIdOf(target), delta: -1 }),
   takeHit: (event, target) => takeAHit(target.closest("[data-actor-id]")?.dataset.actorId),
@@ -794,7 +933,11 @@ class CrewWheelApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.spinning = false;
     this.resultId = pool[idx].id;
     await this.render();
-    if (this.mode === "hit") await request("addWounds", { id: this.resultId, amount: 1, reason: "hit" });
+    if (this.mode === "hit") {
+      const hit = getSoldier(this.resultId);
+      const onZero = hit ? await chooseFate(hit, hit.wounds + 1) : "die";
+      await request("addWounds", { id: this.resultId, amount: 1, reason: "hit", onZero });
+    }
   }
 
   static #onSpin() {
@@ -829,7 +972,7 @@ class CrewGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
   };
 
   async _prepareContext() {
-    return { maxWounds: MAX_WOUNDS, target: SUCCESS_TARGET, damage: ACTION_DAMAGE };
+    return { baseHP: BASE_HP, target: SUCCESS_TARGET, damage: BASE_DAMAGE, damagePerLevel: DAMAGE_PER_LEVEL };
   }
 }
 

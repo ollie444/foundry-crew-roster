@@ -87,3 +87,15 @@ a.crew-pip { cursor: pointer; }
 
 .crew-chat-success { color: #2a8a2a; font-weight: bold; }
 .crew-chat-fail { color: #b22; font-weight: bold; }
+
+/* --- v0.3: levels and scars --- */
+.crew-roster .crew-row { grid-template-columns: 40px 46px minmax(110px, 1fr) 140px minmax(120px, 1.3fr) 110px 52px auto; }
+.crew-num small { display: block; font-size: 0.75em; opacity: 0.8; }
+.crew-status { flex-wrap: wrap; }
+.crew-scars { color: #a0522d; white-space: nowrap; }
+.crew-scars a { cursor: pointer; }
+.crew-card-stats { font-size: 0.8em; opacity: 0.85; }
+.crew-tag.level { background: #345; color: #fff; }
+.crew-levelup { opacity: 0.35; }
+.crew-levelup.ready { opacity: 1; color: #d4a017; text-shadow: 0 0 4px #d4a017; }
+.crew-card { grid-template-columns: 40px 1fr auto 96px auto; }
