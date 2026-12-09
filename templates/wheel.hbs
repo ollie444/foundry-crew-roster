@@ -5,22 +5,25 @@
   </div>
 
   <div class="crew-wheel-options">
-    <span>{{count}} soldiers on the wheel</span>
+    <span>{{count}} soldier{{#unless (eq count 1)}}s{{/unless}} on the wheel</span>
+    {{#if fate}}
     <label class="crew-check"><input type="checkbox" name="includeNamed" {{checked includeNamed}} {{#if spinning}}disabled{{/if}}> Include named soldiers</label>
+    {{/if}}
   </div>
 
   {{#if result}}
   <div class="crew-result{{#if result.dead}} dead{{/if}}">
     <div class="crew-thumb{{#unless result.hasImg}} fallback{{/unless}}" style="--crew-color: {{result.color}}"><img src="{{result.img}}" alt=""></div>
     <div class="crew-result-text">
-      <h3>{{result.displayName}}{{#if result.dead}} has fallen{{/if}}</h3>
+      <h3>{{result.displayName}}{{#if result.dead}} has fallen{{else}}{{#unless fate}} takes a hit{{/unless}}{{/if}}</h3>
+      <div class="crew-status">{{#unless result.dead}}{{#each result.pips}}<span class="crew-pip{{#if filled}} filled{{/if}}"><i class="fa-solid fa-droplet"></i></span>{{/each}}{{/unless}}</div>
       {{#if result.assignedName}}<div class="crew-result-meta">With {{result.assignedName}}</div>{{/if}}
       {{#if result.description}}<div class="crew-result-meta">{{result.description}}</div>{{/if}}
     </div>
   </div>
   {{/if}}
 
-  {{#if isGM}}
+  {{#if canSpin}}{{#if fate}}
   <footer class="crew-wheel-buttons">
     <button type="button" data-action="spin" {{#if spinning}}disabled{{/if}}><i class="fa-solid fa-dharmachakra"></i> {{#if spinning}}Spinning…{{else}}Spin{{/if}}</button>
     {{#if result}}{{#unless result.dead}}
@@ -28,5 +31,5 @@
     <button type="button" data-action="spare"><i class="fa-solid fa-hand"></i> Spare</button>
     {{/unless}}{{/if}}
   </footer>
-  {{/if}}
+  {{/if}}{{/if}}
 </section>

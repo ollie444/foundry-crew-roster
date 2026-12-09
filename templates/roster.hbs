@@ -1,10 +1,12 @@
 <section class="crew-roster-body">
   <header class="crew-toolbar">
     <div class="crew-counts">
-      <strong>{{alive}}</strong> alive <span class="sep">·</span> {{named}} named <span class="sep">·</span> {{dead}} fallen
+      <strong>{{alive}}</strong> alive <span class="sep">·</span> {{active}} active <span class="sep">·</span> {{named}} named <span class="sep">·</span> {{dead}} fallen
     </div>
     <input type="search" name="search" placeholder="Search name, number, description or PC…" value="{{search}}">
     <label class="crew-check"><input type="checkbox" data-action="toggleShowDead" {{checked showDead}}> Show fallen</label>
+    <button type="button" data-action="openMyCrew"><i class="fa-solid fa-user-shield"></i> {{#if isGM}}By character{{else}}My Crew{{/if}}</button>
+    <button type="button" data-action="openGuide"><i class="fa-solid fa-book-open"></i> Rules</button>
     {{#if isGM}}
     <button type="button" data-action="openWheel"><i class="fa-solid fa-dharmachakra"></i> Wheel of Fortune</button>
     <div class="crew-add">
@@ -12,10 +14,13 @@
       <button type="button" data-action="addNameless"><i class="fa-solid fa-users"></i> Add nameless</button>
       <button type="button" data-action="addNamed"><i class="fa-solid fa-user-plus"></i> Add named</button>
     </div>
-    <p class="crew-hint">Drag a portrait onto the map to place a token. Click a portrait to give that soldier an image. Type a name to make a soldier "named".</p>
+    <p class="crew-hint">Drag a portrait onto the map to place a token (that makes the soldier active). Click a portrait to set an image. Type a name to make a soldier "named" and assignable to a PC.</p>
     {{/if}}
   </header>
 
+  <div class="crew-row crew-head">
+    <span></span><span>#</span><span>Name</span><span>Assigned to</span><span>Description</span><span>Status</span><span>XP</span><span></span>
+  </div>
   <ol class="crew-list">
     {{#each rows}}
     <li class="crew-row{{#if dead}} dead{{/if}}{{#if named}} named{{/if}}" data-soldier-id="{{id}}" data-search="{{searchText}}">
@@ -33,16 +38,28 @@
         {{else}}
           <span class="crew-filler"></span>
         {{/if}}
+      {{else}}
+        <span class="crew-name">{{displayName}}</span>
+        <span class="crew-assigned">{{assignedName}}</span>
+        <span class="crew-desc">{{description}}</span>
+      {{/if}}
+      <div class="crew-status">
+        <span class="crew-active{{#if active}} on{{/if}}" data-tooltip="{{#if active}}Active: on this scene{{else}}Inactive: not on this scene{{/if}}"></span>
+        {{#if dead}}<i class="fa-solid fa-skull" data-tooltip="Dead"></i>{{else}}
+        {{#each pips}}<a class="crew-pip{{#if filled}} filled{{/if}}" {{#if @root.isGM}}data-action="setWounds"{{/if}} data-value="{{n}}" data-tooltip="Wound {{n}}"><i class="fa-solid fa-droplet"></i></a>{{/each}}
+        {{/if}}
+      </div>
+      {{#if @root.isGM}}
+        <input class="crew-xp" type="number" min="0" data-field="xp" value="{{xp}}" data-tooltip="XP">
         <div class="crew-controls">
+          {{#unless dead}}<a data-action="actionRoll" data-tooltip="Action roll (d20)"><i class="fa-solid fa-dice-d20"></i></a>{{/unless}}
           <a data-action="toggleDead" data-tooltip="{{#if dead}}Revive{{else}}Kill{{/if}}"><i class="fa-solid {{#if dead}}fa-heart-pulse{{else}}fa-skull{{/if}}"></i></a>
           {{#if hasImg}}<a data-action="clearImage" data-tooltip="Remove image"><i class="fa-solid fa-eraser"></i></a>{{/if}}
           <a data-action="deleteSoldier" data-tooltip="Remove from roster"><i class="fa-solid fa-trash"></i></a>
         </div>
       {{else}}
-        <span class="crew-name">{{displayName}}</span>
-        <span class="crew-assigned">{{assignedName}}</span>
-        <span class="crew-desc">{{description}}</span>
-        <span class="crew-controls">{{#if dead}}<i class="fa-solid fa-skull"></i>{{/if}}</span>
+        <span class="crew-xp">{{xp}}</span>
+        <span class="crew-controls"></span>
       {{/if}}
     </li>
     {{else}}

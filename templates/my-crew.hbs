@@ -1,0 +1,63 @@
+<section class="crew-mine-body">
+  <header class="crew-toolbar">
+    <span class="crew-hint">Active means the soldier's token is on <strong>{{sceneName}}</strong>. Drag a portrait onto the map to deploy them.</span>
+    <button type="button" data-action="openGuide"><i class="fa-solid fa-book-open"></i> Rules</button>
+    {{#if isGM}}<button type="button" data-action="openRoster"><i class="fa-solid fa-people-group"></i> Full roster</button>{{/if}}
+  </header>
+
+  <div class="crew-groups">
+    {{#each groups}}
+    <section class="crew-group" data-actor-id="{{actorId}}">
+      <header class="crew-group-head">
+        <img src="{{img}}" alt="">
+        <div class="crew-group-title">
+          <h3>{{name}}</h3>
+          <span>{{active}} active · {{alive}} alive</span>
+        </div>
+        <button type="button" data-action="takeHit" {{#unless active}}disabled{{/unless}} data-tooltip="Spin the wheel: one active soldier takes a wound">
+          <i class="fa-solid fa-burst"></i> Take a hit
+        </button>
+      </header>
+      <ol class="crew-cards">
+        {{#each soldiers}}
+        <li class="crew-card{{#if dead}} dead{{/if}}{{#unless active}} inactive{{/unless}}" data-soldier-id="{{id}}">
+          <div class="crew-thumb{{#unless hasImg}} fallback{{/unless}}" style="--crew-color: {{color}}">
+            <img src="{{img}}" alt="" {{#unless dead}}draggable="true" data-drag-soldier="{{id}}" data-tooltip="Drag onto the map"{{/unless}}>
+          </div>
+          <div class="crew-card-text">
+            <div class="crew-card-name">
+              <span class="crew-active{{#if active}} on{{/if}}" data-tooltip="{{#if active}}Active{{else}}Inactive{{/if}}"></span>
+              <strong>{{displayName}}</strong>
+              {{#if dead}}<span class="crew-tag dead"><i class="fa-solid fa-skull"></i> Dead</span>
+              {{else if bloodied}}<span class="crew-tag bloodied">Bloodied</span>{{/if}}
+            </div>
+            {{#if description}}<div class="crew-card-desc">{{description}}</div>{{/if}}
+          </div>
+          <div class="crew-status">
+            {{#unless dead}}{{#each pips}}<a class="crew-pip{{#if filled}} filled{{/if}}" data-action="setWounds" data-value="{{n}}" data-tooltip="Wound {{n}}"><i class="fa-solid fa-droplet"></i></a>{{/each}}{{/unless}}
+          </div>
+          <div class="crew-xp-box" data-tooltip="Experience">
+            {{#if @root.isGM}}<a data-action="xpDown"><i class="fa-solid fa-minus"></i></a>{{/if}}
+            <span>{{xp}} XP</span>
+            {{#if @root.isGM}}<a data-action="xpUp"><i class="fa-solid fa-plus"></i></a>{{/if}}
+          </div>
+          <div class="crew-controls">
+            {{#if dead}}
+              {{#if @root.isGM}}<a data-action="revive" data-tooltip="Revive"><i class="fa-solid fa-heart-pulse"></i></a>{{/if}}
+            {{else}}
+              <a data-action="actionRoll" data-tooltip="Action roll: d20, 10+ succeeds"><i class="fa-solid fa-dice-d20"></i></a>
+              <a data-action="protect" data-tooltip="Take the hit for {{../name}}"><i class="fa-solid fa-shield-halved"></i></a>
+              <a data-action="markDead" data-tooltip="Mark as dead"><i class="fa-solid fa-skull"></i></a>
+            {{/if}}
+          </div>
+        </li>
+        {{else}}
+        <li class="crew-empty">No soldiers assigned yet.</li>
+        {{/each}}
+      </ol>
+    </section>
+    {{else}}
+    <p class="crew-empty">{{#if isGM}}No soldiers are assigned to characters yet. Name a soldier in the roster to assign them.{{else}}No crew is assigned to your characters yet. Ask your GM.{{/if}}</p>
+    {{/each}}
+  </div>
+</section>

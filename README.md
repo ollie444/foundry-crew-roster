@@ -6,6 +6,10 @@ A Foundry VTT module (v13+) for tracking the soldiers travelling with the party.
 - **Tokens**: drag a soldier's portrait onto the map to place a token. Give them an image by clicking the portrait; without one they get a colour-coded soldier badge and their name shown on the token. Each soldier gets one linked actor in a "Crew" actor folder.
 - **Wheel of Fortune**: spins across the living soldiers (optionally nameless only) and lets you kill or spare whoever it lands on. A death is announced in chat and the token is marked dead.
 
+- **My Crew panel**: each player sees the soldiers assigned to their characters, with active/inactive (token on the current scene), wounds, XP, and buttons for the d20 action roll, taking the hit for their character, and marking dead. "Take a hit" spins the wheel over that character's active soldiers and wounds the one it lands on. The GM sees the same panel for every character.
+- **Wounds**: 1 wound marks the token Bloodied, 2 wounds kills the soldier. Successful action rolls (10+) give 1 XP; failures cost a wound.
+- **Rules guide** window, and an optional whispered reminder in combat (from round 2) with a Take a hit button.
+
 Open it from the people icon in the Token controls, the "Crew Roster" button in the Actors sidebar, or a macro: `game.modules.get("crew-roster").api.open()`.
 
 Only the GM can edit; players get a read-only view.
